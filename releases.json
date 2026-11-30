@@ -1,6 +1,16 @@
 {
-  "currentVersion": "0.2.252",
+  "currentVersion": "0.2.255",
   "releases": [
+    {
+      "version": "0.2.255",
+      "publishedAt": "2026-11-30T04:51:10Z",
+      "changes": [
+        "Increase the configurable per-account aggregate uploaded-media storage quota from 75 MiB to 1024 MiB (1 GiB) in both /api/media uploads and realm-archive media imports.",
+        "Retain the 12 MiB single-media-file limit and 100 MiB Flask maximum request size; add regression coverage to prevent quota divergence.",
+        "Build directly from deployed v0.2.252 rather than merging later, undeployed Vehicle Lab prototypes; preserve the preexisting scene format, assets, backend APIs and permissions.",
+        "Synchronize watcher manifest, release metadata, static-cache URLs, backend installer and tests to a unique v0.2.255 version."
+      ]
+    },
     {
       "version": "0.2.252",
       "publishedAt": "2026-11-08T17:07:25Z",
@@ -296,16 +306,6 @@
         "Recover trapped seated/standing avatars with collision-checked alternate seat exits on their current floor.",
         "Reject social arrival at a different floor and suppress repetitive idle peer greetings; share verified construction receipts.",
         "No change to existing rooms, avatars, media assets, account permissions or SQLite schema."
-      ]
-    },
-    {
-      "version": "0.2.216",
-      "publishedAt": "2026-11-06T19:27:19Z",
-      "changes": [
-        "Use the live sender XYZ pose for remote robot physics on upper floors; prevent receiving clients re-simulating gravity that selects a different storey.",
-        "Stream owner XYZ poses during manual keyboard walking as well as autonomous navigation, preserving the existing robot-input predictive path and avoiding rebroadcast loops.",
-        "Ship read-only API 502/429/CORS diagnostics and Rantlist media-host origin repair guidance, preserving existing external CORS and SOLVI-only Nginx boundaries.",
-        "Preserve rooms, 3D assets, robot work orders, scene persistence and permissions; no schema migration."
       ]
     }
   ]

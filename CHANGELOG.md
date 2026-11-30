@@ -1,3 +1,11 @@
+## v0.2.255 — 1 GiB per-account media quota (production v0.2.252 baseline)
+
+- Increase the default aggregate media quota from 75 MiB to **1,024 MiB (1 GiB)** for each SOLVI account, including normal uploads and media imported in realm archives.
+- The quota can be overridden through `SOLVI_MEDIA_QUOTA_MIB` (valid range: 1–10240). The default is 1024, independent of client Meta limits.
+- Keep the existing 12 MiB per-file limit and 100 MiB Flask request limit; all existing account media remains in place.
+- Base this release directly on the user's last deployed v0.2.252, without merging undeployed v0.2.253 or v0.2.254 changes.
+- Add regression checks and revalidate watcher metadata and file hashes.
+
 ## v0.2.252 — Public README deployment-gate repair (2026-11-08)
 
 - Resolve a reproducible v0.2.251 watcher failure: `npm test` failed because the public README exceeded its existing 12,000-character limit.

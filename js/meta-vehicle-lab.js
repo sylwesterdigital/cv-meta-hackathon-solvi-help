@@ -17,7 +17,7 @@ export function installVehicleLab(editor){
  <svg id="vehicleLabSketch" viewBox="0 0 360 158" role="img" aria-label="Schematic top view of the vehicle"></svg>
  <p class="vehicle-lab-status" id="vehicleLabStatus" role="status">A real collection is created only after choosing Add to realm.</p>
  <div class="vehicle-lab-actions"><button type="button" data-action="save">Save blueprint locally</button><button type="button" data-action="export">Export JSON</button><button type="button" data-action="create">Add to realm</button></div>
- <p class="vehicle-lab-notice">SOLVI v0.2.252: independently editable wheel and body colliders, no motor/suspension simulation yet. Import GLBs in Assets first; replacing chassis visuals preserves its collision envelope.</p></div>`;
+ <p class="vehicle-lab-notice">SOLVI v0.2.255: independently editable wheel and body colliders, no motor/suspension simulation yet. Import GLBs in Assets first; replacing chassis visuals preserves its collision envelope.</p></div>`;
  document.body.append(panel);
  const preset=panel.querySelector('#vehicleLabPreset'),model=panel.querySelector('#vehicleLabModel'),status=panel.querySelector('#vehicleLabStatus');let value=cleanVehicleBlueprint();
  const options=()=>{let saved=[];try{saved=JSON.parse(localStorage.getItem(STORAGE_KEY)||'[]');}catch{}return [...Object.entries(VEHICLE_PRESETS).map(([name,p])=>({name,p})),...saved.filter(p=>p&&p.name&&p.blueprint).map(p=>({name:'Saved · '+p.name,p:p.blueprint}))];};

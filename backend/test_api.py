@@ -18,6 +18,11 @@ for _module in _local_imports:
 assert "DEPLOY_PHASE='Python backend import preflight'" in _installer
 print('PASS: local backend modules deployed, rollback protected and import preflight configured')
 from server import app, patch_scene_object, valid_robot_combat, db
+from server import SOLVI_MEDIA_QUOTA_MIB, SOLVI_MEDIA_QUOTA_BYTES
+assert SOLVI_MEDIA_QUOTA_BYTES == SOLVI_MEDIA_QUOTA_MIB * 1024 * 1024
+assert 1 <= SOLVI_MEDIA_QUOTA_MIB <= 10240
+assert SOLVI_MEDIA_QUOTA_MIB == int(os.environ.get('SOLVI_MEDIA_QUOTA_MIB', '1024'))
+print('PASS: configurable aggregate media quota shared by normal uploads and realm imports')
 from server import valid_tool_grip, valid_inventory_item
 _grip204={'bone':'rig:mixamorig:RightHand','followRotation':True,'position':[0,0,0],'rotation':[0,0,-17],'anchor':[0,0.57,0]}
 assert valid_tool_grip({'right':_grip204})
@@ -1600,7 +1605,7 @@ _claim_new_247={**_named_claim_247,'message_id':_named_amend_mid_247,
 assert c.post(endpoint+'claim',headers=headers,json=_claim_new_247).status_code in (400,409)
 print('PASS: named creative dialogue becomes human-authorized, robot-bound durable work; amendments cannot overwrite busy jobs')
 
-# v0.2.252: /ai is authenticated, realm-scoped, read-only with user-owned media.
+# v0.2.255: /ai is authenticated, realm-scoped, read-only with user-owned media.
 import server as _server251
 _ai_routes251=[r for r in app.url_map.iter_rules() if r.rule=='/api/ai/assist' and 'POST' in r.methods]
 assert len(_ai_routes251)==1

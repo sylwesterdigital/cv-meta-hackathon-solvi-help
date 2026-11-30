@@ -1,4 +1,4 @@
-// SOLVI v0.2.252: deterministic bounded organic geometry. No eval or generated code.
+// SOLVI v0.2.255: deterministic bounded organic geometry. No eval or generated code.
 import * as THREE from 'three';
 export const AMORPHOUS_DEFAULT=Object.freeze({radius:1,distortion:.28,frequency:2.4,seed:7,resolution:28,smoothing:1,base:0,effect:0,speed:1});
 export const AMORPHOUS_FIELDS=Object.freeze({radius:[1,.1,12],distortion:[.28,0,.85],frequency:[2.4,.3,10],seed:[7,0,10000],resolution:[28,6,64],smoothing:[1,0,1],base:[0,0,2],effect:[0,0,3],speed:[1,0,5]});

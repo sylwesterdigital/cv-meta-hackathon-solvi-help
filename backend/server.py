@@ -62,6 +62,11 @@ def active_model_key():
 ADMIN_HASH = os.environ.get('SOLVI_ADMIN_PASSWORD_HASH', '')
 ALLOWED_ORIGINS = set(os.environ.get('SOLVI_ALLOWED_ORIGINS', 'https://solvi.help,http://localhost:8000,http://127.0.0.1:8000,http://127.0.0.1:8765').split(','))
 app = Flask(__name__)
+# Per-user aggregate uploaded-media storage, independent of the per-file 12 MiB limit.
+SOLVI_MEDIA_QUOTA_MIB = int(os.environ.get('SOLVI_MEDIA_QUOTA_MIB', '1024'))
+if not 1 <= SOLVI_MEDIA_QUOTA_MIB <= 10240:
+    raise RuntimeError('SOLVI_MEDIA_QUOTA_MIB must be between 1 and 10240')
+SOLVI_MEDIA_QUOTA_BYTES = SOLVI_MEDIA_QUOTA_MIB * 1024 * 1024
 app.config['MAX_CONTENT_LENGTH'] = 100 * 1024 * 1024  # Realm archives; each ordinary media upload remains limited separately
 STT_BIN=os.environ.get('SOLVI_WHISPER_BIN','/usr/local/bin/whisper-cli')
 STT_MODEL=os.environ.get('SOLVI_WHISPER_MODEL','/var/lib/whisper/models/ggml-base.bin')
@@ -248,7 +253,7 @@ def origin_protection():
 
 @app.get('/api/health')
 def health():
-    return jsonify(ok=True,service='solvi-help-api',version='0.2.252',ai=bool(configured_model_key()),backend=True,websocket=True,stt={'available':whisper_ready(),'engine':'whisper.cpp','model':'base','shared':True})
+    return jsonify(ok=True,service='solvi-help-api',version='0.2.255',ai=bool(configured_model_key()),backend=True,websocket=True,stt={'available':whisper_ready(),'engine':'whisper.cpp','model':'base','shared':True})
 
 # Model assets are stored once and referenced by an opaque identifier in room state.
 # The client may choose a smaller upload limit; this hard ceiling is enforced server-side.
@@ -1190,9 +1195,9 @@ def upload():
             disk.unlink();return json_error('UTF-8 plain text attachment required',400)
     with db() as con:
         used=con.execute('SELECT COALESCE(SUM(size),0) AS n FROM media WHERE user_id=?',(user['id'],)).fetchone()['n']
-        if used+disk.stat().st_size>75*1024*1024:
+        if used+disk.stat().st_size>SOLVI_MEDIA_QUOTA_BYTES:
             disk.unlink(missing_ok=True)
-            return json_error('User media quota exceeded (75 MB)',413)
+            return json_error(f'User media quota exceeded ({SOLVI_MEDIA_QUOTA_MIB} MiB)',413)
         con.execute('INSERT INTO media VALUES(?,?,?,?,?,?,?)',(mid,user['id'],name,mime,str(disk),disk.stat().st_size,now()))
     return jsonify(media={'id':mid,'mime':mime,'name':name,'url':f'/api/media/{mid}'})
 
@@ -5987,7 +5992,7 @@ def import_realm_archive():
                 checks={'image/png':signature.startswith(b'\x89PNG'),'image/jpeg':signature.startswith(b'\xff\xd8'),'image/gif':signature.startswith((b'GIF87a',b'GIF89a')),'image/webp':signature.startswith(b'RIFF') and signature[8:12]==b'WEBP'}
                 if mime in checks and not checks[mime]:raise ValueError('Invalid media signature: '+old)
                 user_media_bytes=con.execute('SELECT COALESCE(SUM(size),0) AS n FROM media WHERE user_id=?',(user['id'],)).fetchone()['n']
-                if user_media_bytes+len(content)>75*1024*1024:raise ValueError('Import exceeds media storage quota; no realm was created')
+                if user_media_bytes+len(content)>SOLVI_MEDIA_QUOTA_BYTES:raise ValueError('Import exceeds media storage quota; no realm was created')
                 new=str(uuid.uuid4());dest=STATE/'media'/(new+MEDIA_TYPES[mime]);dest.write_bytes(content);saved.append(dest)
                 con.execute('INSERT INTO media VALUES(?,?,?,?,?,?,?)',(new,user['id'],Path(str(desc.get('name','imported'))) .name[:120],mime,str(dest),len(content),now()))
                 media_map[old]=new
