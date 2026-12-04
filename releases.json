@@ -1,6 +1,16 @@
 {
-  "currentVersion": "0.2.255",
+  "currentVersion": "0.2.256",
   "releases": [
+    {
+      "version": "0.2.256",
+      "publishedAt": "2026-12-04T02:05:33Z",
+      "changes": [
+        "Add opt-in server-managed realms with independent SQLite task execution, idle surveys, bounded ground patrol and incremental primitive construction.",
+        "Add authenticated realm-owner task API, status receipts and observer UI; deny browser scene writes and motion packets in managed realms.",
+        "Add Twilio Conversation Relay PSTN bridge with signed webhooks, PIN, one-use call tickets, direct Meta Responses API planning and explicit task confirmation.",
+        "Preserve ordinary realm behavior, existing assets and release watcher format; include isolated regression tests and deployment instructions."
+      ]
+    },
     {
       "version": "0.2.255",
       "publishedAt": "2026-11-30T04:51:10Z",
@@ -297,15 +307,6 @@
         "Perform pickup, travel, and bin transfer with existing inventory tools and verified scene-save acknowledgement; refuse unauthorised, oversized, inappropriate or over-capacity bin objects.",
         "Defer temporarily blocked boxes, continue with other eligible boxes, then retry the earlier ones with collision-checked alternate approaches and a persisted per-item ledger.",
         "Support direct unambiguous single-object transfer requests with unchanged scene IDs and permissions. Preserve avatar, room data, assets and deployment contract."
-      ]
-    },
-    {
-      "version": "0.2.217",
-      "publishedAt": "2026-11-06T20:00:17Z",
-      "changes": [
-        "Recover trapped seated/standing avatars with collision-checked alternate seat exits on their current floor.",
-        "Reject social arrival at a different floor and suppress repetitive idle peer greetings; share verified construction receipts.",
-        "No change to existing rooms, avatars, media assets, account permissions or SQLite schema."
       ]
     }
   ]

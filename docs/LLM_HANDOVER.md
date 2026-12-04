@@ -1,4 +1,8 @@
-# SOLVI.help Master LLM Handover — v0.2.255
+# SOLVI.help Master LLM Handover — v0.2.256
+
+## v0.2.256 — Persistent realm pilot + telephone bridge
+
+See [release specification](RELEASE_0.2.256_SPEC.md). The server-managed pilot is opt-in; no migration of browser work orders.
 
 ## v0.2.236 — Persistent creative robot teams and checked primitive creation
 

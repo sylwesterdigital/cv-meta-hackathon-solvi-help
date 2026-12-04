@@ -6,7 +6,13 @@ const read=name=>readFileSync(new URL('../'+name,import.meta.url),'utf8');
 
 test('Ubuntu install deploys the archive helper next to server, backs it up and preflights imports',()=>{
  const script=read('backend/install-ubuntu.sh');
- assert.match(script,/BACKEND_PY_MODULES=\(creative_design\.py\s+realm_archives\.py\s+prune_removed_avatars\.py\s+scene_recovery\.py robot_character\.py robot-character-schema\.json robot-character-policy\.json\)/);
+ const modules = script.match(/^BACKEND_PY_MODULES=\(([^)]*)\)/m);
+ assert.ok(modules, 'Installer must declare BACKEND_PY_MODULES');
+ const installed = modules[1].trim().split(/\s+/);
+ for (const required of ['creative_design.py', 'realm_archives.py', 'prune_removed_avatars.py', 'scene_recovery.py', 'robot_character.py', 'robot-character-schema.json', 'robot-character-policy.json', 'realm_runtime.py', 'voice_bridge.py']) {
+  assert.ok(installed.includes(required), `Missing backend module: ${required}`);
+ }
+ assert.equal(new Set(installed).size, installed.length, 'Duplicate backend modules');
  assert.match(script,/install -m 644 "\$SRC\/\$module" "\$TARGET\/\$module"/);
  assert.match(script,/\$BACKUP\/python-modules\/\$module/);
  assert.match(script,/Python backend import preflight/);

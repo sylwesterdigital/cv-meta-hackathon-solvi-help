@@ -1430,7 +1430,7 @@ export class SceneEditor{
   window.addEventListener('blur',()=>{this.robotKeys.clear();this.walkHeldSince=null;this.broadcastEdit(false);});
  }
  canTransform(obj){return isEditMode()&&mayTransform(obj,this.canEdit(obj));}
- canEdit(obj){if(!obj)return false;const policy=window.solviRoomPolicy||{objects:'open',robots:'open'};const type=obj.userData.editorKind==='robot'?'robots':'objects';if(policy[type]!=='owned')return true;if(window.solviIsAdmin?.())return true;const uid=window.solviAPI?.auth()?.profile?.id;return !obj.userData.ownerId||obj.userData.ownerId===uid;}
+ canEdit(obj){if(!obj)return false;const policy=window.solviRoomPolicy||{objects:'open',robots:'open'};if(policy.serverManaged)return false;const type=obj.userData.editorKind==='robot'?'robots':'objects';if(policy[type]!=='owned')return true;if(window.solviIsAdmin?.())return true;const uid=window.solviAPI?.auth()?.profile?.id;return !obj.userData.ownerId||obj.userData.ownerId===uid;}
  duplicate(){
   if(!this.selected)return;if(!this.canEdit(this.selected))return this.toast('Owner only');const source=this.selected,entry=this.snapshot(source);if(!entry)return;
   const duplicate=objectFor(entry.kind);if(entry.kind==='text')rebuildText(duplicate,entry.text,()=>{if(this.items.includes(duplicate))this.physics.sync(duplicate);});if(PRIMITIVE_FIELDS[entry.kind]){duplicate.userData.primitive=sanitisePrimitive(entry.kind,entry.primitive);duplicate.geometry.dispose();duplicate.geometry=entry.kind==='cube'?cutCubeGeometry(duplicate.userData.primitive,entry.openings):buildPrimitive(entry.kind,duplicate.userData.primitive);duplicate.userData.openings=cleanOpenings(entry.openings);if(entry.kind==='amorphous')applyAmorphousEffect(duplicate,duplicate.userData.primitive);}duplicate.name=nextDuplicateName(source.name,this.items.map(x=>x.name));duplicate.position.copy(source.position);duplicate.quaternion.copy(source.quaternion);duplicate.scale.copy(source.scale);
@@ -3053,7 +3053,7 @@ byId('objectFollowHandRotationRow').hidden=!canBePickable(obj.userData.editorKin
    this.sceneDiagnostic('scene-reconciled',{revision:this.revision,count:data.objects.length,reason});
    if(!quiet)this.toast('Shared scene loaded');
   }catch(e){this.sceneDiagnostic('scene-fetch-failed',{reason:e.message});this.toast('Scene sync failed: '+e.message);}}
- async save(){const room=window.solviRoom||'main',api=window.solviAPI;
+ async save(){if(window.solviRoomPolicy?.serverManaged)return this.toast('Persistent realm: server-managed scene');const room=window.solviRoom||'main',api=window.solviAPI;
   if(!api?.online){localStorage.setItem('solvi-scene-'+room,JSON.stringify(this.serialize()));this.toast('Scene saved locally (not shared)');return;}
   // A bulk PUT with a stale peer snapshot may delete somebody else's furniture.
   // The Save button flushes only changed objects via atomic per-object patches.

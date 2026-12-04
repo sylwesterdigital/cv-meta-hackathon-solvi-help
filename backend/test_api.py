@@ -1675,3 +1675,35 @@ assert _cmd_241['kind']=='go_to' and _cmd_241['target_id']==_id_241
 _missing_241,_=_command_241(_ref_241,{'name':'Albert'},[])
 assert _missing_241 is None
 print('PASS: creative metropolis authorization, bounded default duration, realm-ID object references')
+
+# v0.2.256: run the independent runtime suite in the watcher's existing API gate.
+import unittest as _persist_unittest
+from unittest.mock import patch as _persist_patch
+import test_persistent_runtime as _persist_tests
+_result=_persist_unittest.TextTestRunner(verbosity=1).run(_persist_unittest.defaultTestLoader.loadTestsFromModule(_persist_tests))
+assert _result.wasSuccessful()
+from realm_runtime import tick_room as _persist_tick
+from server import save_scene_snapshot as _persist_snapshot
+import uuid as _persist_uuid
+import time as _persist_time
+_persist_slug='persistent-'+_persist_uuid.uuid4().hex[:8]
+_persist_auth=c.post('/api/onboard',json={'name':'Persistence owner '+_persist_slug,'tab':'persistent-tab-001'},headers={'Origin':origin}).get_json()
+_persist_headers={'Authorization':'Bearer '+_persist_auth['token'],'X-Solvi-Tab':'persistent-tab-001','Origin':origin}
+assert c.post('/api/rooms',headers=_persist_headers,json={'id':_persist_slug,'title':'Persistent pilot'}).status_code==200
+_persist_robot={'id':'persistent-robot-001','kind':'robot','name':'Jess','position':[0,0,0],'rotation':[0,0,0],'scale':[1,1,1],'brain':{'initiative':False,'initiativeMove':False}}
+assert c.post('/api/scene/object',headers=_persist_headers,json={'room':_persist_slug,'action':'upsert','object':_persist_robot}).status_code==200
+with _persist_patch.dict(os.environ,{'SOLVI_PERSISTENT_REALMS':_persist_slug}):
+    assert c.get('/api/room/settings?room='+_persist_slug,headers=_persist_headers).get_json()['policy']['serverManaged'] is True
+    assert c.post('/api/scene/object',headers=_persist_headers,json={'room':_persist_slug,'action':'upsert','object':_persist_robot}).status_code==409
+    assert c.put('/api/scene',headers=_persist_headers,json={'room':_persist_slug,'objects':[],'revision':1}).status_code==409
+    assert c.post('/api/robots/life/lease',headers=_persist_headers,json={'room':_persist_slug,'robot_id':_persist_robot['id']}).status_code==409
+    _persist_task={'room':_persist_slug,'robot_id':_persist_robot['id'],'task':{'action':'build','shape':'cube','color':'pink','count':2,'x':5,'z':5},'task_id':_persist_uuid.uuid4().hex}
+    assert c.post('/api/persistent/task',headers=_persist_headers,json=_persist_task).status_code==202
+    assert c.post('/api/persistent/task',headers=_persist_headers,json=_persist_task).status_code==202
+    for _persist_offset in (1,4):
+        with db() as _pc:
+            _pc.execute('BEGIN IMMEDIATE');_persist_tick(_pc,_persist_slug,_persist_time.time()+_persist_offset,_persist_snapshot)
+    _persist_state=c.get('/api/persistent/status?room='+_persist_slug,headers=_persist_headers).get_json()
+    assert _persist_state['object_count']==3 and _persist_state['connected_clients']==0 and _persist_state['jobs'][0]['status']=='completed'
+    assert c.post('/api/voice/incoming').status_code==403
+print('PASS: persistent realm API ownership, write protection, idempotent tasks and zero-client execution')

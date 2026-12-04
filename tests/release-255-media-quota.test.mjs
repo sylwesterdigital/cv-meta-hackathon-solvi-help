@@ -22,13 +22,13 @@ test('1 GiB media total does not relax individual file or Flask request limits',
 });
 
 test('watcher package and backend version agree on quota release',()=>{
- const version='0.2.255';
+ const version='0.2.256';
  const pkg=JSON.parse(read('package.json'));
  const rel=JSON.parse(read('releases.json'));
  assert.equal(pkg.version,version);
  assert.equal(rel.currentVersion,version);
  assert.equal(rel.releases[0].version,version);
- assert.match(read('backend/server.py'),/version='0\.2\.255'/);
- assert.match(read('backend/install-ubuntu.sh'),/EXPECTED_VERSION=\$\{SOLVI_EXPECTED_VERSION:-0\.2\.255\}/);
- assert.match(read('index.html'),/amorphous-geometry\.js\?v=0\.2\.255/);
+ assert.match(read('backend/server.py'),/version='0\.2\.256'/);
+ assert.match(read('backend/install-ubuntu.sh'),/EXPECTED_VERSION=\$\{SOLVI_EXPECTED_VERSION:-0\.2\.256\}/);
+ assert.match(read('index.html'),/amorphous-geometry\.js\?v=0\.2\.256/);
 });

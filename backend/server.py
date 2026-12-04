@@ -33,6 +33,8 @@ from urllib.error import HTTPError, URLError
 from flask import Flask, request, jsonify, send_from_directory, send_file, abort
 from flask_sock import Sock
 from creative_design import validate_design, parse_design
+from realm_runtime import Runtime, managed_rooms, schema as persistent_schema, status as persistent_status, queue_job as persistent_queue, cancel as persistent_cancel
+from voice_bridge import register as register_voice, config as voice_config
 from robot_character import (valid_character, contextual_character, evaluate_action,
                              character_self_insight, character_self_report_text, wants_character_self_report)
 
@@ -174,7 +176,8 @@ def init_db():
         con.execute('CREATE INDEX IF NOT EXISTS camera_bookmarks_user_room ON camera_bookmarks(user_id,room_id,created)')
         con.execute('CREATE INDEX IF NOT EXISTS messages_room_created ON messages(room_id,created)')
 init_db()
-
+with db() as _persistent_con:
+    persistent_schema(_persistent_con)
 
 def now(): return dt.datetime.now(dt.timezone.utc).replace(microsecond=0).isoformat().replace('+00:00', 'Z')
 
@@ -253,7 +256,7 @@ def origin_protection():
 
 @app.get('/api/health')
 def health():
-    return jsonify(ok=True,service='solvi-help-api',version='0.2.255',ai=bool(configured_model_key()),backend=True,websocket=True,stt={'available':whisper_ready(),'engine':'whisper.cpp','model':'base','shared':True})
+    return jsonify(ok=True,service='solvi-help-api',version='0.2.256',ai=bool(configured_model_key()),backend=True,websocket=True,stt={'available':whisper_ready(),'engine':'whisper.cpp','model':'base','shared':True})
 
 # Model assets are stored once and referenced by an opaque identifier in room state.
 # The client may choose a smaller upload limit; this hard ceiling is enforced server-side.
@@ -775,10 +778,13 @@ def delete_room(room_id):
 def room_policy(room_id):
     with db() as con:
         row=con.execute('SELECT objects,robots,physics FROM room_policies WHERE room_id=?',(room_id,)).fetchone()
-    return dict(row) if row else {'objects':'open','robots':'open','physics':0}
+    policy=dict(row) if row else {'objects':'open','robots':'open','physics':0}
+    if room_id in managed_rooms():policy.update(serverManaged=True,physics=0,objects='owned',robots='owned')
+    return policy
 
 def may_edit(user_id,obj,policy,ws_admin=False):
     # HTTP admin header or separately validated WebSocket admin session; never a role flag.
+    if policy.get('serverManaged'):return False
     if ws_admin or (has_request_context() and admin_authorized()):return True
     key='robots' if obj.get('kind')=='robot' else 'objects'
     return policy.get(key,'open')!='owned' or not obj.get('owner') or obj['owner']==user_id
@@ -5663,6 +5669,7 @@ def websocket(ws):
             with room_lock:
                 active=room.get(uid)
                 if not active or active['ws'] is not ws:break
+            if room_id in managed_rooms() and msg.get('type') not in ('presence-sync','state','signal'):continue
             if msg.get('type')=='presence-sync':
                 # Authoritative room membership refresh for out-of-order joins,
                 # missed notifications and browsers restored from page cache.
@@ -6060,6 +6067,63 @@ def import_realm_archive():
         raise
     return jsonify(ok=True,room=target,media=len(media_map),models=len(model_map),avatars=len(avatar_map),objects=len(objects) if mode=='realm' else 0,missing=[],complete=True)
 
+
+@app.before_request
+def protect_persistent_realms():
+    if not managed_rooms() or request.method in ('GET','HEAD','OPTIONS'):return
+    path=request.path
+    # Direct realm deletion or rename cannot race the runtime. Clone is safe.
+    match=re.fullmatch(r'/api/rooms/([^/]+)',path)
+    if match and match.group(1).lower() in managed_rooms():return json_error('Persistent realm is runtime-managed; disable it before editing or deleting',409)
+    if path in ('/api/scene','/api/scene/object','/api/room/settings','/api/room/environment','/api/chat') or path.startswith('/api/robots/') or path=='/api/realms/import':
+        data=request.get_json(silent=True) if request.is_json else request.form
+        if not hasattr(data,'get'):data={}
+        rid=str(data.get('room',request.args.get('room','main')) or 'main').lower()
+        if rid in managed_rooms():return json_error('Persistent realm is server-managed; use the persistent task API or telephone',409)
+
+@app.get('/api/persistent/status')
+def persistent_realm_status():
+    user,msg,code=actor()
+    if not user:return json_error(msg,code)
+    rid=selected_room(request.args.get('room','main'))
+    if rid not in managed_rooms():return json_error('Not a persistent realm',404)
+    try:
+        with db() as con:data=persistent_status(con,rid)
+        data['healthy']=bool(data['heartbeat'] and time.time()-data['heartbeat']<10)
+        data['connected_clients']=persistent_presence_count(rid)
+        data['voice_enabled']=bool(voice_config() and voice_config()['room']==rid)
+        # Keep personality text and internal owner IDs out of the observer view.
+        for bot in data['robots']:bot.pop('brain',None)
+        for job in data['jobs']:job.pop('owner_id',None)
+        return jsonify(data)
+    except ValueError as exc:return json_error(str(exc),409)
+
+@app.post('/api/persistent/task')
+def persistent_realm_task():
+    user,msg,code=actor()
+    if not user:return json_error(msg,code)
+    data=request.get_json(silent=True) or {}
+    if not isinstance(data,dict):return json_error('Task object required')
+    rid=selected_room(data.get('room','main'))
+    if rid not in managed_rooms():return json_error('Not a persistent realm',404)
+    robot_id=data.get('robot_id');spec=data.get('task');task_id=data.get('task_id')
+    if not isinstance(robot_id,str) or not isinstance(spec,dict):return json_error('Robot and task required')
+    if task_id is not None and (not isinstance(task_id,str) or not re.fullmatch(r'[a-f0-9]{32}',task_id)):return json_error('Task ID must be 32 lowercase hex digits')
+    try:
+        with db() as con:
+            con.execute('BEGIN IMMEDIATE')
+            row=con.execute('SELECT owner_id FROM rooms WHERE id=?',(rid,)).fetchone()
+            if not row or row['owner_id']!=user['id']:return json_error('Realm owner required',403)
+            if spec.get('action')=='stop':persistent_cancel(con,rid,robot_id);return jsonify(ok=True,status='paused')
+            job=persistent_queue(con,rid,robot_id,spec,job_id=task_id)
+        return jsonify(ok=True,job=job),202
+    except (ValueError,TypeError) as exc:return json_error(str(exc),409)
+
+def persistent_presence_count(rid):
+    with room_lock:return sum(1 for peer in room.values() if peer['room']==rid)
+
+register_voice(app,sock,db,configured_model_key,audit_event,persistent_presence_count)
+
 @app.get('/')
 def index():return send_from_directory(ROOT,'index.html')
 
@@ -6067,5 +6131,10 @@ def index():return send_from_directory(ROOT,'index.html')
 def public_asset(name):
     if name.split('/')[0] not in {'js','vendor','assets'} and name not in {'styles.css','releases.json'}:abort(404)
     return send_from_directory(ROOT,name)
+
+# Gunicorn is deliberately configured with one worker. The daemon loop runs
+# without any HTTP request or connected client; SQLite commits survive restart.
+_persistent_runtime=Runtime(db,save_scene_snapshot,publish,audit_event)
+_persistent_runtime.start()
 
 if __name__=='__main__':app.run(host='127.0.0.1',port=int(os.environ.get('SOLVI_PORT','8765')))

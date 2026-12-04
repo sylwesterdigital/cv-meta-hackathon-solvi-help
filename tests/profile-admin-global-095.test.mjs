@@ -26,7 +26,7 @@ test('Backend verifies admin for protected operations, offers revocation, and ma
  assert.match(server,/@app\.post\('\/api\/admin\/login'\)/);
  assert.match(server,/@app\.post\('\/api\/admin\/logout'\)/);
  assert.match(server,/DELETE FROM admin_sessions WHERE token_hash/);
- assert.match(server,/def may_edit\(user_id,obj,policy,ws_admin=False\):\s*#.*\n\s*if ws_admin or \(has_request_context\(\) and admin_authorized\(\)\):return True/);
+ assert.match(server,/def may_edit\(user_id,obj,policy,ws_admin=False\):\s*#.*\n\s*if policy\.get\('serverManaged'\):return False\s*\n\s*if ws_admin or \(has_request_context\(\) and admin_authorized\(\)\):return True/);
  assert.match(server,/if not admin_authorized\(\):return json_error/);
  assert.match(read('backend/test_api.py'),/global Profile administrator session can unlock server operations and revoke/);
 });

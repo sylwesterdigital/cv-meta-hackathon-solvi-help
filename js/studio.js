@@ -598,7 +598,7 @@ async function runRobotDiscussion(message,room){
 // recipient list verified by the server, then optional bounded bot-to-bot handoffs.
 let robotTurnSerial=Promise.resolve();
 async function reactToRobotMessage(message,relayHops=0,interruptedRobot=''){
- if(!message?.id||!message.text||!online||!auth)return;
+ if(!message?.id||!message.text||!online||!auth||window.solviRoomPolicy?.serverManaged)return;
  const room=activeRoom;
  const perform=async()=>{
   const queue=[{message,depth:relayHops,interruptedRobot}],seen=new Set();let count=0;
@@ -1045,7 +1045,10 @@ function readWorldPolicyFields(){return {objects:$('worldObjectsPolicy').value,r
 let lastAppliedPhysics=null,lastAppliedPolicyRoom=null,lastAppliedEnvironmentRoom=null;
 function applyWorldPolicy(policy){
  const old=window.solviRoomPolicy||{};
- window.solviRoomPolicy={objects:policy.objects||'open',robots:policy.robots||'open',physics:Number(policy.physics)||0};
+ window.solviRoomPolicy={objects:policy.objects||'open',robots:policy.robots||'open',physics:Number(policy.physics)||0,serverManaged:policy.serverManaged===true};
+ const badge=$('persistentRealmStatus');if(badge){badge.hidden=!window.solviRoomPolicy.serverManaged;if(!badge.hidden)badge.textContent='Persistent realm · checking server runtime…';}
+ if(window.solviRoomPolicy.serverManaged){window.solviEditor?.transform?.detach();}
+ for(const id of ['worldObjectsPolicy','worldRobotsPolicy','worldPhysicsEnabled'])$(id).disabled=window.solviRoomPolicy.serverManaged;
  for(const [id,key] of [['worldObjectsPolicy','objects'],['worldRobotsPolicy','robots']])$(id).value=window.solviRoomPolicy[key];
  $('worldPhysicsEnabled').value=String(window.solviRoomPolicy.physics);
  const nextPhysics=Boolean(window.solviRoomPolicy.physics);
@@ -1056,7 +1059,7 @@ function applyWorldPolicy(policy){
   // removing and loading its scene objects.
   if(editor&&!editor.realmTransitioning)Promise.resolve(editor.physics.setEnabled(nextPhysics)).then(()=>editor.updateInspector()).catch(e=>toast('Physics unavailable: '+e.message));
  }
- if(old.objects!==window.solviRoomPolicy.objects||old.robots!==window.solviRoomPolicy.robots||old.physics!==window.solviRoomPolicy.physics)window.solviEditor?.refreshList();
+ if(old.objects!==window.solviRoomPolicy.objects||old.robots!==window.solviRoomPolicy.robots||old.physics!==window.solviRoomPolicy.physics||old.serverManaged!==window.solviRoomPolicy.serverManaged)window.solviEditor?.refreshList();
 }
 function autosaveWorldStatus(){
  const status=$('worldSettingsStatus');if(!status)return;
@@ -1106,7 +1109,7 @@ async function loadWorldSettings(){
  if(online&&auth){try{
    const data=await api.req('/api/room/settings?room='+encodeURIComponent(requestedRoom));
    if(requestedRoom!==activeRoom)return;
-   applyWorldPolicy(policyAutosave?.draft(requestedRoom)||data.policy);
+   applyWorldPolicy(data.policy.serverManaged?data.policy:(policyAutosave?.draft(requestedRoom)||data.policy));
   }catch(error){if(requestedRoom===activeRoom&&!policyAutosave?.pending(requestedRoom))toast(error.message);}}
  await loadRoomEnvironment();autosaveWorldStatus();
 }
@@ -1613,7 +1616,7 @@ function bindUI(world){
  // Fast, unbilled exploratory activity is separately opt-in per robot.
  // Human tasks, saved work orders and direct control always take priority.
  initRobotLife({editor,api,room:()=>activeRoom,workOrderActive:id=>activeAutonomy?.isActive(id)===true,
-  canRun:()=>document.visibilityState==='visible'&&online&&auth&&me&&window.solviRoom===activeRoom,
+  canRun:()=>!window.solviRoomPolicy?.serverManaged&&document.visibilityState==='visible'&&online&&auth&&me&&window.solviRoom===activeRoom,
   postDiscussion:async(robot,target,text)=>{
    const response=await api.req('/api/robots/autonomy/speak',{method:'POST',body:JSON.stringify({
     room:activeRoom,robot_id:robot.userData.editorId,target_id:target.userData.editorId,text:text.slice(0,240)})});
@@ -1905,3 +1908,20 @@ export function initStudio(world){bindUI(world);}
 // Local model cap: a personal import preference, bounded by the server's 20 MiB hard limit.
 const modelLimitPicker=document.getElementById('sceneModelMaxSize');
 if(modelLimitPicker){const storedLimit=localStorage.getItem('solvi-model-upload-limit')||'5';modelLimitPicker.value=[...modelLimitPicker.options].some(o=>o.value===storedLimit)?storedLimit:'5';modelLimitPicker.onchange=()=>localStorage.setItem('solvi-model-upload-limit',modelLimitPicker.value);}
+
+// Persistent realm receipt. The backend keeps ticking even with this UI closed.
+let persistentStatusBusy=false;
+setInterval(async()=>{
+ const label=document.getElementById('persistentRealmStatus');
+ if(!label||!window.solviRoomPolicy?.serverManaged||!online||!auth||persistentStatusBusy)return;
+ const realm=activeRoom;persistentStatusBusy=true;
+ try{
+  const out=await api.req('/api/persistent/status?room='+encodeURIComponent(realm));
+  if(realm!==activeRoom||!window.solviRoomPolicy?.serverManaged)return;
+  const task=out.jobs.find(j=>j.source!=='idle');
+  const activity=out.robots.map(r=>r.name+': '+(r.activity?.activity||'idle')).join(' · ');
+  label.textContent=(out.healthy?'Server active':'Server heartbeat stale')+' · '+out.connected_clients+' connected · '+out.object_count+' objects · revision '+out.revision+' · '+activity+(task?' · '+task.detail:'');
+  if(out.revision>(window.solviEditor?.revision||0))void window.solviEditor?.load({quiet:true,reason:'persistent-status-reconcile'});
+ }catch{if(realm===activeRoom)label.textContent='Persistent realm · runtime status unavailable';}
+ finally{persistentStatusBusy=false;}
+},3000);

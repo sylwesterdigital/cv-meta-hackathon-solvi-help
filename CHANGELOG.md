@@ -1,5 +1,13 @@
 ## v0.2.255 — 1 GiB per-account media quota (production v0.2.252 baseline)
 
+## v0.2.256 — Persistent realms and telephone bridge (release candidate)
+
+- Add opt-in server-managed realms with independent SQLite task execution, idle surveys, bounded ground patrol and incremental primitive construction.
+- Add authenticated realm-owner task API, status receipts and observer UI; deny browser scene writes and motion packets in managed realms.
+- Add Twilio Conversation Relay PSTN bridge with signed webhooks, PIN, one-use call tickets, direct Meta Responses API planning and explicit task confirmation.
+- Preserve ordinary realm behavior, existing assets and release watcher format; include isolated regression tests and deployment instructions.
+
+
 - Increase the default aggregate media quota from 75 MiB to **1,024 MiB (1 GiB)** for each SOLVI account, including normal uploads and media imported in realm archives.
 - The quota can be overridden through `SOLVI_MEDIA_QUOTA_MIB` (valid range: 1–10240). The default is 1024, independent of client Meta limits.
 - Keep the existing 12 MiB per-file limit and 100 MiB Flask request limit; all existing account media remains in place.
